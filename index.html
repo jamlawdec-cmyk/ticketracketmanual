@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IT TechConnect | 24-Hour Closure Monitor</title>
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--text:#172033;--muted:#667085;--line:#e4e7ec;--blue:#2563eb;--green:#16a34a;--red:#dc2626;--amber:#d97706;--purple:#7c3aed}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,Segoe UI,Arial,sans-serif;color:var(--text)}
+.top{background:linear-gradient(135deg,#111827 0%,#1d4ed8 75%,#2563eb);color:white;padding:24px 28px}.topline{display:flex;justify-content:space-between;gap:15px;align-items:center}.top h1{margin:0;font-size:26px}.top p{margin:7px 0 0;opacity:.85}.clock{font-weight:800;background:#ffffff1c;padding:10px 13px;border-radius:10px;white-space:nowrap}
+.wrap{max-width:1550px;margin:auto;padding:20px}.cards{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:15px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 10px #00000008}.kpi{padding:16px}.kpi .label{font-size:11px;color:var(--muted);font-weight:800;text-transform:uppercase}.num{font-size:29px;font-weight:900;margin-top:5px}.num.red{color:var(--red)}.num.green{color:var(--green)}.num.amber{color:var(--amber)}
+.controls{padding:14px}.row{display:flex;gap:9px;flex-wrap:wrap}.search{flex:1;min-width:260px}input,select,button{font:inherit}input[type=text],select{border:1px solid #cfd5df;border-radius:9px;padding:10px 12px;background:white}.btn{border:0;border-radius:9px;padding:10px 13px;font-weight:800;cursor:pointer;background:var(--blue);color:white}.btn.secondary{background:white;color:#344054;border:1px solid #cfd5df}.btn.green{background:var(--green)}.upload{position:relative;overflow:hidden}.upload input{position:absolute;inset:0;opacity:0;cursor:pointer}.alert{margin-top:11px;padding:11px 13px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-weight:700}
+.table{overflow:hidden}.tablewrap{overflow:auto;max-height:64vh}table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}th{position:sticky;top:0;z-index:3;background:#f8fafc;padding:11px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}td{padding:10px;border-bottom:1px solid var(--line);background:#fff;vertical-align:top}tr:hover td{background:#f8fbff}tr.overdue td{background:#fff1f2}tr.due td{background:#fffbeb}tr.closedrow td{background:#f0fdf4}
+.badge{display:inline-block;padding:4px 8px;border-radius:999px;font-size:10px;font-weight:900;white-space:nowrap}.bclosed{background:#dcfce7;color:#166534}.boverdue{background:#fee2e2;color:#991b1b}.bdue{background:#fef3c7;color:#92400e}.bopen{background:#e0edff;color:#1d4ed8}
+.action button{padding:6px 9px;border-radius:7px;border:1px solid #d0d5dd;background:white;cursor:pointer;font-weight:800;margin-top:5px}.muted{color:var(--muted);font-size:11px}.empty{text-align:center;padding:40px;color:var(--muted)}
+.footer{padding:14px 0;color:var(--muted);font-size:12px}.settings{display:none;margin-top:10px;padding:12px;background:#f8fafc;border-radius:10px}.settings.show{display:block}
+@media(max-width:1100px){.cards{grid-template-columns:repeat(3,1fr)}}@media(max-width:650px){.cards{grid-template-columns:1fr 1fr}.topline{display:block}.clock{display:inline-block;margin-top:10px}}
+</style>
+</head>
+<body>
+<div class="top"><div class="topline"><div><h1>IT TechConnect — 24-Hour Closure Monitor</h1><p>Daily checking dashboard focused on what needs attention and what is already closed.</p></div><div class="clock" id="clock"></div></div></div>
+<div class="wrap">
+<div class="cards">
+<div class="card kpi"><div class="label">Total</div><div class="num" id="total">0</div></div>
+<div class="card kpi"><div class="label">Open</div><div class="num amber" id="open">0</div></div>
+<div class="card kpi"><div class="label">Due Soon</div><div class="num amber" id="due">0</div></div>
+<div class="card kpi"><div class="label">For Closure</div><div class="num red" id="overdue">0</div></div>
+<div class="card kpi"><div class="label">Closed</div><div class="num green" id="closed">0</div></div>
+</div>
+<div class="card controls">
+<div class="row">
+<label class="btn upload">📤 Upload Daily Excel<input id="file" type="file" accept=".xlsx,.xls,.csv"></label>
+<button class="btn secondary" id="notify">🔔 Enable Notifications</button>
+<button class="btn secondary" id="export">⬇ Export Tracker</button>
+<button class="btn secondary" id="settingsBtn">⚙ SLA Settings</button>
+<input class="search" id="search" type="text" placeholder="🔎 Search anything...">
+<select id="filter"><option value="ALL">All</option><option value="FOR_CLOSURE">🔴 For Closure</option><option value="DUE">🟠 Due Soon</option><option value="OPEN">🔵 Open</option><option value="CLOSED">🟢 Closed</option></select>
+</div>
+<div class="settings" id="settings"><b>Closure deadline</b> <input id="hours" type="number" min="1" max="168" value="24" style="width:75px"> hours from the first date/time found in the uploaded report. <button class="btn" id="saveHours">Save</button></div>
+<div class="alert" id="alert">Loading daily report...</div>
+</div>
+<div class="card table"><div class="tablewrap"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div></div>
+<div class="footer" id="footer"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+const INITIAL={"headers": ["ID", "Service item", "Category", "Assignment date", "Completion date", "State", "Agent's username", "Agent's full name", "Requester's username", "Requester's full name"], "rows": [["62323", "IT TechConnect Service Portal", "IT TechConnect", "2026-08-27 08:39:33", "", "IN PROCESS", "202613607", "James Lawrence Decap", "202613698", "Harold Salazar"], ["62330", "IT TechConnect Service Portal", "IT TechConnect", "2026-08-27 08:47:09", "", "IN PROCESS", "202613607", "James Lawrence Decap", "20248285", "Ritchie Lumoya"], ["62332", "IT TechConnect Service Portal", "IT TechConnect", "2026-08-27 08:47:29", "", "IN PROCESS", "202613607", "James Lawrence Decap", "20172146", "Roger Murio Jr"], ["62384", "IT TechConnect Service Portal", "IT TechConnect", "2026-08-27 10:49:12", "", "IN PROCESS", "202613607", "James Lawrence Decap", "202614928", "Venus Adi Celis"], ["62398", "IT - Temporary Access Request", "IT TechConnect", "2026-08-27 11:44:28", "", "IN PROCESS", "202613607", "James Lawrence Decap", "20172521", "Dionisio Galiza"], ["62405", "IT TechConnect Service Portal", "IT TechConnect", "2026-08-27 12:11:42", "", "IN PROCESS", "202613607", "James Lawrence Decap", "20182950", "Rhoda Carbungco"], ["62406", "IT TechConnect Service Portal", "IT TechConnect", "2026-08-27 12:12:33", "", "IN PROCESS", "202613607", "James Lawrence Decap", "20161054", "Realyn May Bustria"], ["62432", "IT TechConnect Service Portal", "IT TechConnect", "2026-08-27 14:29:24", "", "IN PROCESS", "202613607", "James Lawrence Decap", "202613166", "Jomer Lanticse"], ["62433", "IT TechConnect Service Portal", "IT TechConnect", "2026-08-27 14:31:00", "", "IN PROCESS", "202613607", "James Lawrence Decap", "202613177", "Reymark Balandan"], ["62435", "IT TechConnect Service Portal", "IT TechConnect", "2026-08-27 14:31:08", "", "IN PROCESS", "202613607", "James Lawrence Decap", "20182868", "Jeffrey Gonzales"], ["62469", "IT TechConnect Service Portal", "IT TechConnect", "2026-08-27 17:41:56", "", "IN PROCESS", "202613607", "James Lawrence Decap", "20237584", "Janel Luchavez"], ["62482", "IT TechConnect Service Portal", "IT TechConnect", "2026-08-27 18:30:42", "", "IN PROCESS", "202613607", "James Lawrence Decap", "202614509", "Rodalyn Santos"], ["62484", "IT TechConnect Service Portal", "IT TechConnect", "2026-08-27 18:53:09", "", "IN PROCESS", "202613607", "James Lawrence Decap", "202614784", "Raymundo Jr Balangue"], ["62498", "IT TechConnect Service Portal", "IT TechConnect", "2026-08-27 21:26:36", "", "IN PROCESS", "202613607", "James Lawrence Decap", "20172323", "Herelen Mae Damian"]]};
+let data=INITIAL.rows.map(r=>({v:r}));
+let headers=INITIAL.headers;
+let mem=JSON.parse(localStorage.getItem('tc24')||'{"closed":{},"hours":24}');
+let slaHours=Number(mem.hours)||24;
+
+function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function idOf(r){return String(r.v[0]??'').trim();}
+function dateVal(v){
+ if(v instanceof Date && !isNaN(v)) return v;
+ if(typeof v==='number') return new Date(Math.round((v-25569)*86400*1000));
+ let s=String(v??'').trim(); if(!s)return null;
+ let d=new Date(s); if(!isNaN(d))return d;
+ let m=s.match(/(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{2,4})(?:\\s+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?)?/);
+ if(m){let y=+m[3];if(y<100)y+=2000;return new Date(y,+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0));}
+ return null;
+}
+function creation(r){
+ // Find a date/time field among the visible columns, even though Creation Date is hidden.
+ // The original upload's columns are preserved in the comparison logic through the raw Excel upload.
+ for(let i=0;i<r.v.length;i++){let h=(headers[i]||'').toLowerCase();if(h.includes('date')||h.includes('created')){let d=dateVal(r.v[i]);if(d)return d;}}
+ return null;
+}
+function status(r){
+ let id=idOf(r), raw=r.v.map(x=>String(x??'')).join(' ').toUpperCase();
+ if(mem.closed[id])return 'CLOSED';
+ if(/\\b(CLOSED|COMPLETE|COMPLETED|RESOLVED|RESOLVE)\\b/.test(raw))return 'CLOSED';
+ return 'OPEN';
+}
+function info(r){
+ let st=status(r), d=creation(r), now=new Date();
+ if(st==='CLOSED')return {st,d,deadline:null,ms:null};
+ if(!d)return {st,d,deadline:null,ms:null};
+ let deadline=new Date(d.getTime()+slaHours*3600000), ms=deadline-now;
+ return {st,d,deadline,ms};
+}
+function label(x){
+ if(x.st==='CLOSED')return ['CLOSED','bclosed'];
+ if(x.ms===null)return ['OPEN','bopen'];
+ if(x.ms<=0)return ['FOR CLOSURE','boverdue'];
+ if(x.ms<=4*3600000)return ['DUE SOON','bdue'];
+ return ['OPEN','bopen'];
+}
+function fmt(ms){let a=Math.abs(ms),h=Math.floor(a/3600000),m=Math.floor(a%3600000/60000);return (ms<0?'OVERDUE ':'DUE IN ')+h+'h '+m+'m';}
+function render(){
+ let q=document.getElementById('search').value.toLowerCase().trim(), f=document.getElementById('filter').value;
+ let infos=data.map(info);
+ document.getElementById('total').textContent=data.length;
+ document.getElementById('open').textContent=infos.filter(x=>x.st==='OPEN').length;
+ document.getElementById('due').textContent=infos.filter(x=>x.st==='OPEN'&&x.ms!==null&&x.ms>0&&x.ms<=4*3600000).length;
+ document.getElementById('overdue').textContent=infos.filter(x=>x.st==='OPEN'&&x.ms!==null&&x.ms<=0).length;
+ document.getElementById('closed').textContent=infos.filter(x=>x.st==='CLOSED').length;
+ document.getElementById('head').innerHTML='<th>Status / SLA</th>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('');
+ let list=data.map((r,i)=>({r,x:infos[i]})).filter(o=>{
+   let l=label(o.x)[0], txt=o.r.v.map(x=>String(x??'')).join(' ').toLowerCase();
+   if(q&&!txt.includes(q))return false;
+   if(f==='FOR_CLOSURE'&&l!=='FOR CLOSURE')return false;
+   if(f==='DUE'&&l!=='DUE SOON')return false;
+   if(f==='OPEN'&&o.x.st!=='OPEN')return false;
+   if(f==='CLOSED'&&o.x.st!=='CLOSED')return false;
+   return true;
+ });
+ if(!list.length){document.getElementById('body').innerHTML='<tr><td colspan="'+(headers.length+1)+'" class="empty">No matching records.</td></tr>';return;}
+ document.getElementById('body').innerHTML=list.map(o=>{
+   let r=o.r,x=o.x,[lab,bc]=label(x), cls=lab==='FOR CLOSURE'?'overdue':lab==='DUE SOON'?'due':lab==='CLOSED'?'closedrow':'';
+   let sla=x.ms===null?(x.d?'':'No date detected'):x.ms===null?'':fmt(x.ms);
+   let cells=r.v.map(v=>'<td>'+esc(v)+'</td>').join('');
+   return '<tr class="'+cls+'"><td class="action"><span class="badge '+bc+'">'+lab+'</span><br><span class="muted">'+esc(sla)+'</span><br><button onclick="toggle(\''+esc(idOf(r)).replace(/'/g,"\\'")+'\')">'+(x.st==='CLOSED'?'Re-open':'Mark Closed')+'</button></td>'+cells+'</tr>';
+ }).join('');
+ let n=infos.filter(x=>x.st==='OPEN'&&x.ms!==null&&x.ms<=0).length;
+ document.getElementById('alert').innerHTML=n?'🚨 <b>'+n+' request(s) FOR CLOSURE</b> — these have reached the '+slaHours+'-hour deadline.':'✅ No overdue requests right now.';
+ document.getElementById('footer').textContent='Last refreshed: '+new Date().toLocaleString()+' • Closed statuses are saved in this browser.';
+}
+function toggle(id){if(mem.closed[id])delete mem.closed[id];else mem.closed[id]=new Date().toISOString();localStorage.setItem('tc24',JSON.stringify(mem));render();}
+function tick(){document.getElementById('clock').textContent=new Date().toLocaleString();render();checkNotify();}
+let lastNotified=JSON.parse(localStorage.getItem('tc24notified')||'{}');
+function checkNotify(){
+ let now=Date.now();
+ data.forEach(r=>{let x=info(r),id=idOf(r);if(x.st==='OPEN'&&x.ms!==null&&x.ms<=0&&!lastNotified[id]){lastNotified[id]=now;localStorage.setItem('tc24notified',JSON.stringify(lastNotified));if('Notification' in window&&Notification.permission==='granted')new Notification('IT TechConnect — FOR CLOSURE',{body:'Request '+id+' has reached the '+slaHours+'-hour deadline.'});}});
+}
+document.getElementById('notify').onclick=async()=>{if('Notification' in window){let p=await Notification.requestPermission();document.getElementById('alert').textContent=p==='granted'?'🔔 Notifications enabled.':'Notifications were not allowed.';}};
+document.getElementById('settingsBtn').onclick=()=>document.getElementById('settings').classList.toggle('show');
+document.getElementById('saveHours').onclick=()=>{slaHours=Math.max(1,Number(document.getElementById('hours').value)||24);mem.hours=slaHours;localStorage.setItem('tc24',JSON.stringify(mem));render();};
+document.getElementById('search').oninput=render;document.getElementById('filter').onchange=render;
+document.getElementById('file').onchange=async e=>{
+ let f=e.target.files[0];if(!f)return;let buf=await f.arrayBuffer(),wb=XLSX.read(buf,{type:'array',cellDates:true}),s=wb.Sheets[wb.SheetNames[0]];
+ let a=XLSX.utils.sheet_to_json(s,{header:1,defval:'',raw:true}),hr=a.findIndex(row=>row.some(x=>String(x).toLowerCase()==='id')&&row.some(x=>String(x).toLowerCase()==='service item'));
+ if(hr<0)hr=0;
+ let allh=a[hr].map(x=>String(x??'').trim()), allr=a.slice(hr+1).filter(r=>r.some(x=>String(x??'').trim()!==''));
+ let hide=new Set(['service id','service item category','creation date','agent group','agents full name']);
+ let ki=allh.map((h,i)=>hide.has(h.toLowerCase())?-1:i).filter(i=>i>=0);
+ headers=ki.map(i=>allh[i]);data=allr.map(r=>({v:ki.map(i=>r[i]??'')}));
+ document.getElementById('alert').textContent='📤 Loaded '+f.name+' • '+data.length+' requests. Hidden fields: Service ID, Service Item Category, Creation Date, Agent Group, Agents Full Name.';
+ render();e.target.value='';
+};
+document.getElementById('export').onclick=()=>{
+ let out=[['Tracker Status','SLA',...headers]];
+ data.forEach(r=>{let x=info(r);out.push([label(x)[0],x.ms===null?'':fmt(x.ms),...r.v]);});
+ let csv=out.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\n'),blob=new Blob([csv],{type:'text/csv'});
+ let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='IT_TechConnect_Closure_Tracker.csv';a.click();
+};
+render();setInterval(tick,30000);tick();
+</script>
+</body></html>
